@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+# "auto" means every async def test_* is treated as async automatically.
+# Without this you'd need @pytest.mark.asyncio on every single test.
+asyncio_mode = "auto"
+
+# Fix: pin the event loop scope to "function" to suppress the pytest-asyncio
+# deprecation warning about unset asyncio_default_fixture_loop_scope.
+asyncio_default_fixture_loop_scope = "function"
+
+# Show short tracebacks for cleaner output during development
+addopts = "-v --tb=short"

@@ -1,0 +1,54 @@
+version: "3.9"
+
+# Three services that make up the full gateway stack.
+# Start everything: docker compose up --build
+# Start only infra:  docker compose up postgres redis
+
+services:
+
+  # ── FastAPI Gateway ─────────────────────────────────────────────────────────
+  api:
+    build: .
+    ports:
+      - "8000:8000"             # host:container
+    env_file:
+      - .env                    # copy .env.example → .env and fill in secrets
+    volumes:
+      - .:/app                  # live-reload: code changes reflect immediately
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+
+  # ── PostgreSQL + pgvector ────────────────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16   # official image with pgvector pre-installed
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway    # fine for local dev; use secrets in prod
+      POSTGRES_DB: gateway
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # data survives container restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis ───────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine           # small, fast, official
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:    # named volume so DB data persists across `docker compose down`

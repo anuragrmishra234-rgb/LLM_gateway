@@ -1,0 +1,16 @@
+# ── Core ─────────────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1       # includes websockets + watchfiles for --reload
+httpx==0.28.0                   # async HTTP client used in Phase 1+
+pydantic-settings==2.6.1        # reads settings from env / .env file
+
+# ── Database (Phase 2) ────────────────────────────────────────────────────────
+asyncpg>=0.30.0
+sqlalchemy[asyncio]>=2.0.36
+alembic==1.14.0
+
+# ── Redis (Phase 6) ───────────────────────────────────────────────────────────
+# redis[hiredis]==5.2.0
+
+# ── Observability (Phase 9) ───────────────────────────────────────────────────
+# prometheus-fastapi-instrumentator==7.0.0

@@ -1,0 +1,35 @@
+name: CI
+
+# Trigger on every push to main/develop and on every PR targeting main
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Run tests (Python 3.12)
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Check out code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up Python with pip caching (speeds up subsequent runs)
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      # 3. Install test dependencies
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # 4. Run tests
+      # Note: Phase 0 tests need NO external services (no DB, no Redis).
+      # Later phases will add service containers here using `services:` block.
+      - name: Run pytest
+        run: pytest tests/ -v
