@@ -37,6 +37,14 @@ def get_provider() -> BaseProvider:
     return _default_provider
 
 
+async def close_provider() -> None:
+    """Close the shared provider's connection pool. Called on app shutdown."""
+    global _default_provider
+    if _default_provider is not None:
+        await _default_provider.aclose()
+        _default_provider = None
+
+
 async def handle_chat(request: ChatRequest, provider: BaseProvider) -> ChatResponse:
     """
     Route a chat request to the given provider and return the response.

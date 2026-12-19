@@ -24,12 +24,28 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
 DEFAULT_PRICING_PER_1M: tuple[float, float] = (1.00, 3.00)
 
 
+def get_pricing(model: str) -> tuple[float, float]:
+    """
+    Return (input, output) USD per 1M tokens for a model.
+
+    Providers often reply with a dated name, e.g. "gpt-4o-mini-2024-07-18".
+    So after an exact match we take the LONGEST table key the name starts
+    with: "gpt-4o-mini-2024-07-18" matches "gpt-4o-mini", not "gpt-4o".
+    """
+    if model in MODEL_PRICING_PER_1M:
+        return MODEL_PRICING_PER_1M[model]
+    matches = [key for key in MODEL_PRICING_PER_1M if model.startswith(key)]
+    if matches:
+        return MODEL_PRICING_PER_1M[max(matches, key=len)]
+    return DEFAULT_PRICING_PER_1M
+
+
 def calculate_cost_usd(
     model: str,
     prompt_tokens: int,
     completion_tokens: int,
 ) -> float:
     """Compute request cost in USD, rounded to 8 decimal places."""
-    input_rate, output_rate = MODEL_PRICING_PER_1M.get(model, DEFAULT_PRICING_PER_1M)
+    input_rate, output_rate = get_pricing(model)
     cost = (prompt_tokens * input_rate + completion_tokens * output_rate) / 1_000_000
     return round(cost, 8)

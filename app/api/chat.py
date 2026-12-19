@@ -48,6 +48,12 @@ async def chat_completions(
     start = time.perf_counter()
 
     if body.stream:
+        # The provider always asks upstream for usage (to log cost). Only pass
+        # the usage-only chunk on if the client asked for it too: it has
+        # `choices: []`, which breaks clients that read `choices[0]` blindly.
+        client_stream_options = getattr(body, "stream_options", None) or {}
+        client_wants_usage = bool(client_stream_options.get("include_usage"))
+
         async def event_stream():
             status_code = 200
             prompt_tokens = 0
@@ -56,17 +62,18 @@ async def chat_completions(
 
             try:
                 async for chunk in handle_chat_stream(body, provider):
-                    # Inspect chunk for optional usage metadata (e.g. OpenAI include_usage)
                     if chunk.startswith("data: ") and not chunk.strip().endswith("[DONE]"):
                         try:
                             data = json.loads(chunk.removeprefix("data: ").strip())
-                            if isinstance(data, dict) and data.get("usage"):
-                                u = data["usage"]
-                                prompt_tokens = u.get("prompt_tokens", 0)
-                                completion_tokens = u.get("completion_tokens", 0)
-                                total_tokens = u.get("total_tokens", 0)
                         except json.JSONDecodeError:
-                            pass
+                            data = None
+                        if isinstance(data, dict) and data.get("usage"):
+                            u = data["usage"]
+                            prompt_tokens = u.get("prompt_tokens", 0)
+                            completion_tokens = u.get("completion_tokens", 0)
+                            total_tokens = u.get("total_tokens", 0)
+                            if not data.get("choices") and not client_wants_usage:
+                                continue
                     yield chunk
 
             except httpx.HTTPStatusError as exc:

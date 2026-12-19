@@ -10,6 +10,7 @@ from app.api.chat import router as chat_router
 from app.api.keys import router as keys_router
 from app.config import settings
 from app.db.session import engine
+from app.services.gateway import close_provider
 
 
 @asynccontextmanager
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
     # ── startup ──────────────────────────────────────────────────────────────
     yield
     # ── shutdown ─────────────────────────────────────────────────────────────
+    await close_provider()   # close the httpx connection pool
     await engine.dispose()
 
 

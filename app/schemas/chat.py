@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from typing import List, Literal, Optional
+from typing import Any, List, Literal, Optional, Union
 
 from pydantic import BaseModel
 
@@ -19,9 +19,22 @@ from pydantic import BaseModel
 # ── Request models ────────────────────────────────────────────────────────────
 
 class Message(BaseModel):
-    role: Literal["system", "user", "assistant", "function", "tool"]
-    content: Optional[str] = None   # None is valid for tool-call messages
+    """
+    One chat message.
+
+    `content` is a string for plain text, or a list of parts for multimodal
+    input, e.g. [{"type": "text", "text": "..."}, {"type": "image_url", ...}].
+    It is None on an assistant message that only carries `tool_calls`.
+
+    `extra="allow"` keeps fields this model does not list (`tool_calls`,
+    `tool_call_id`, `refusal`, ...) so they pass through in both directions.
+    Without it, Pydantic would silently drop them and tool calling would break.
+    """
+    role: Literal["system", "developer", "user", "assistant", "function", "tool"]
+    content: Optional[Union[str, List[dict[str, Any]]]] = None
     name: Optional[str] = None      # used by function-calling messages
+
+    model_config = {"extra": "allow"}
 
 
 class ChatRequest(BaseModel):
@@ -53,11 +66,15 @@ class Choice(BaseModel):
     message: Message
     finish_reason: Optional[str] = None
 
+    model_config = {"extra": "allow"}   # e.g. `logprobs`
+
 
 class Usage(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
+
+    model_config = {"extra": "allow"}   # e.g. `prompt_tokens_details`
 
 
 class ChatResponse(BaseModel):
@@ -67,6 +84,8 @@ class ChatResponse(BaseModel):
     model: str
     choices: List[Choice]
     usage: Optional[Usage] = None
+
+    model_config = {"extra": "allow"}   # e.g. `system_fingerprint`
 
     @classmethod
     def make_mock(
