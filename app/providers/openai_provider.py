@@ -65,6 +65,13 @@ class OpenAIProvider(BaseProvider):
         """
         payload = request.model_dump(exclude_none=True)
         payload["stream"] = True
+        # OpenAI only reports token usage in a stream when asked to. We always
+        # ask, so every streamed call is logged with real tokens and cost.
+        # It arrives as one extra chunk with `choices: []` just before [DONE].
+        payload["stream_options"] = {
+            **(payload.get("stream_options") or {}),
+            "include_usage": True,
+        }
 
         async with self._client.stream(
             "POST", "/v1/chat/completions", json=payload

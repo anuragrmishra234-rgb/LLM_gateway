@@ -30,9 +30,13 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 # Edit .env with your API keys and GATEWAY_MASTER_KEY
 
-docker compose up --build
-alembic upgrade head
+docker compose up --build -d
+docker compose exec api alembic upgrade head   # create the tables
 ```
+
+> Run `alembic` inside the `api` container as shown: `.env` points `DATABASE_URL` at the host
+> `postgres`, which only exists on the Docker network. To run it from your own machine instead,
+> use `localhost` in place of `postgres` in `DATABASE_URL`.
 
 Run tests (no Docker or API keys needed):
 

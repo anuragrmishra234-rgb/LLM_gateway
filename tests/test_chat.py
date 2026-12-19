@@ -11,6 +11,7 @@ import httpx
 from httpx import AsyncClient, ASGITransport
 
 from app.main import app
+from app.schemas.chat import ChatRequest, ChatResponse
 
 VALID_PAYLOAD = {
     "model": "gpt-4o-mini",
@@ -105,3 +106,59 @@ async def test_chat_streaming_returns_event_stream(
     response = await _post(payload, headers=auth_headers)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
+
+
+async def test_chat_accepts_multimodal_content_list(
+    db_session, override_provider, auth_headers
+):
+    payload = {
+        "model": "gpt-4o-mini",
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "What is in this image?"},
+                {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}},
+            ],
+        }],
+    }
+    response = await _post(payload, headers=auth_headers)
+    assert response.status_code == 200
+
+
+async def test_chat_keeps_tool_calls_in_response(
+    db_session, fake_provider, override_provider, auth_headers
+):
+    """Fields the schema does not list (tool_calls) must reach the client."""
+    tool_calls = [{
+        "id": "call_1",
+        "type": "function",
+        "function": {"name": "get_weather", "arguments": '{"city": "Pune"}'},
+    }]
+    fake_provider._response = ChatResponse(
+        id="chatcmpl-1",
+        created=0,
+        model="gpt-4o-mini",
+        choices=[{
+            "index": 0,
+            "message": {"role": "assistant", "content": None, "tool_calls": tool_calls},
+            "finish_reason": "tool_calls",
+        }],
+    )
+    response = await _post(VALID_PAYLOAD, headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["tool_calls"] == tool_calls
+
+
+def test_tool_messages_keep_their_fields_when_forwarded():
+    """What the provider sends upstream must still carry tool fields."""
+    request = ChatRequest(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "assistant", "content": None, "tool_calls": [{"id": "call_1"}]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "31C"},
+        ],
+    )
+    dumped = request.model_dump(exclude_none=True)
+    assert dumped["messages"][0]["tool_calls"] == [{"id": "call_1"}]
+    assert dumped["messages"][1]["tool_call_id"] == "call_1"
